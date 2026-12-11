@@ -48,6 +48,28 @@ const getDefaultThemeForOccasion = (occasionText = '') => {
   };
 };
 
+const isValidWhatsAppInput = (rawPhone, defaultCountryCode = '91') => {
+  const trimmed = String(rawPhone || '').trim();
+  if (!trimmed) return true; // Optional field
+
+  let digits = trimmed.replace(/\D/g, '');
+  if (!digits) return false;
+
+  if (digits.startsWith('00')) {
+    digits = digits.slice(2);
+  }
+
+  if (digits.length === 11 && digits.startsWith('0')) {
+    digits = digits.slice(1);
+  }
+
+  if (digits.length === 10 && defaultCountryCode) {
+    digits = `${defaultCountryCode}${digits}`;
+  }
+
+  return /^[1-9]\d{7,14}$/.test(digits);
+};
+
 const CreateWish = () => {
   const navigate = useNavigate();
 
@@ -87,6 +109,13 @@ const CreateWish = () => {
     const parsedSchedule = new Date(scheduledAt);
     if (Number.isNaN(parsedSchedule.getTime()) || parsedSchedule <= new Date()) {
       setError('Please select a valid future unlock date and time.');
+      return;
+    }
+
+    if (!isValidWhatsAppInput(recipientPhone)) {
+      setError(
+        'Please enter a valid WhatsApp number (e.g., 9876543210 or 919876543210) or leave it blank.'
+      );
       return;
     }
 

@@ -1,5 +1,6 @@
 const cloudinary = require('../config/cloudinary');
 const Wish = require('../models/Wish');
+const { normalizePhoneNumber } = require('../utils/whatsappService');
 
 const ALLOWED_THEME_STYLES = [
   'birthday-festive',
@@ -166,6 +167,20 @@ const createWish = async (req, res) => {
       });
     }
 
+    const rawPhone = recipientPhone ? String(recipientPhone).trim() : '';
+    let normalizedPhone = '';
+    if (rawPhone) {
+      const checked = normalizePhoneNumber(rawPhone);
+      if (!checked) {
+        return res.status(400).json({
+          success: false,
+          message:
+            'Please enter a valid WhatsApp phone number (e.g., 9876543210 or 919876543210)',
+        });
+      }
+      normalizedPhone = checked;
+    }
+
     let mediaUrl = '';
     let mediaPublicId = '';
     let mediaType = 'none';
@@ -186,7 +201,8 @@ const createWish = async (req, res) => {
       senderId: req.user._id,
       recipientName: String(recipientName).trim(),
       recipientEmail: String(recipientEmail).toLowerCase().trim(),
-      recipientPhone: recipientPhone ? String(recipientPhone).trim() : '',
+      recipientPhone: normalizedPhone,
+      whatsappStatus: normalizedPhone ? 'pending' : 'not_applicable',
       occasion: occasion ? String(occasion).trim() : 'Special Occasion',
       textMessage: String(textMessage).trim(),
       mediaUrl,
@@ -325,7 +341,24 @@ const updateWish = async (req, res) => {
       wish.recipientEmail = String(recipientEmail).toLowerCase().trim();
     }
     if (recipientPhone !== undefined) {
-      wish.recipientPhone = String(recipientPhone).trim();
+      const rawPhone = String(recipientPhone).trim();
+      if (!rawPhone) {
+        wish.recipientPhone = '';
+        wish.whatsappStatus = 'not_applicable';
+      } else {
+        const checked = normalizePhoneNumber(rawPhone);
+        if (!checked) {
+          return res.status(400).json({
+            success: false,
+            message:
+              'Please enter a valid WhatsApp phone number (e.g., 9876543210 or 919876543210)',
+          });
+        }
+        wish.recipientPhone = checked;
+        if (wish.whatsappStatus === 'not_applicable') {
+          wish.whatsappStatus = 'pending';
+        }
+      }
     }
     if (occasion) wish.occasion = String(occasion).trim();
     if (textMessage) wish.textMessage = String(textMessage).trim();

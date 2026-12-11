@@ -28,72 +28,22 @@ const getTransporter = () => {
   return cachedTransporter;
 };
 
-const normalizePhone = (phone = '') => {
-  const digits = String(phone).replace(/[^\d]/g, '');
-  if (!digits) return '';
-  // If a 10-digit Indian number is entered without country code, prefix 91
-  if (digits.length === 10) return `91${digits}`;
-  return digits;
+const getBaseFrontendUrl = () => {
+  return (
+    process.env.CLIENT_URL ||
+    process.env.FRONTEND_URL ||
+    'http://localhost:5173'
+  ).replace(/\/+$/, '');
 };
 
-const sendWhatsAppNotification = async (wish, senderName, surpriseLink) => {
-  const token = process.env.WHATSAPP_TOKEN;
-  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
-
-  if (!token || !phoneNumberId) {
-    return { skipped: true, reason: 'WhatsApp credentials not configured' };
-  }
-
-  const cleanPhone = normalizePhone(wish?.recipientPhone);
-  if (!cleanPhone) {
-    return { skipped: true, reason: 'Recipient phone number not provided' };
-  }
-
-  const recipient = wish?.recipientName || 'Friend';
-  const sender = senderName || 'Someone special';
-  const occasion = wish?.occasion || 'Special Occasion';
-  const previewText = wish?.textMessage ? `\n"${wish.textMessage}"\n` : '\n';
-
-  const bodyText =
-    `🎁 *UnboxWish Surprise!*\n\n` +
-    `Hi *${recipient}*,\n` +
-    `*${sender}* scheduled a *${occasion}* surprise for you!${previewText}` +
-    `Open your surprise here:\n${surpriseLink}`;
-
-  const response = await fetch(
-    `https://graph.facebook.com/v21.0/${phoneNumberId}/messages`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        messaging_product: 'whatsapp',
-        to: cleanPhone,
-        type: 'text',
-        text: { body: bodyText },
-      }),
-    }
-  );
-
-  const data = await response.json();
-  if (!response.ok) {
-    throw new Error(data?.error?.message || 'WhatsApp API request failed');
-  }
-
-  return { skipped: false, messageId: data?.messages?.[0]?.id || null };
-};
-
-const sendWishNotification = async (wish, senderName) => {
+const sendWishNotification = async (wish, senderName, surpriseUrlOverride = '') => {
   if (!wish?.recipientEmail) {
     throw new Error('Recipient email is missing on wish');
   }
 
-  const frontendUrl = (
-    process.env.FRONTEND_URL || 'http://localhost:5173'
-  ).replace(/\/+$/, '');
-  const surpriseLink = `${frontendUrl}/surprise/${encodeURIComponent(wish.uniqueSlug)}`;
+  const surpriseLink =
+    surpriseUrlOverride ||
+    `${getBaseFrontendUrl()}/surprise/${encodeURIComponent(wish.uniqueSlug)}`;
 
   const safeRecipientName = escapeHtml(wish.recipientName || 'Friend');
   const safeSenderName = escapeHtml(senderName || 'Someone special');
@@ -125,15 +75,7 @@ const sendWishNotification = async (wish, senderName) => {
 
   await transporter.sendMail(mailOptions);
 
-  let whatsapp = { skipped: true };
-  try {
-    whatsapp = await sendWhatsAppNotification(wish, senderName, surpriseLink);
-  } catch (waError) {
-    console.error('[WhatsApp Notification Error]:', waError.message);
-    whatsapp = { skipped: false, error: waError.message };
-  }
-
-  return { surpriseLink, whatsapp };
+  return { surpriseLink };
 };
 
 const sendOtpEmail = async (toEmail, otp, purposeLabel = 'Verification') => {

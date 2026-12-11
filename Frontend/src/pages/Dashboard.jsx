@@ -86,6 +86,32 @@ const Dashboard = () => {
     };
   };
 
+  const getWhatsAppBadge = (wish) => {
+    const waStatus = wish.whatsappStatus;
+    if (waStatus === 'sent') {
+      return {
+        label: 'WhatsApp Sent',
+        className: 'bg-emerald-100 text-emerald-800',
+      };
+    }
+    if (waStatus === 'failed') {
+      return {
+        label: 'WhatsApp Failed',
+        className: 'bg-rose-100 text-rose-700',
+      };
+    }
+    if (waStatus === 'skipped') {
+      return {
+        label: 'WhatsApp Skipped',
+        className: 'bg-gray-100 text-gray-600',
+      };
+    }
+    return {
+      label: 'WhatsApp Pending',
+      className: 'bg-sky-100 text-sky-700',
+    };
+  };
+
   return (
     <div className="max-w-6xl mx-auto px-6 py-10 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -142,6 +168,7 @@ const Dashboard = () => {
               wish.title ||
               `Wish for ${wish.recipientName || 'Someone Special'}`;
             const badge = getStatusBadge(wish);
+            const waBadge = wish.recipientPhone ? getWhatsAppBadge(wish) : null;
             const slug = getSlug(wish);
 
             return (
@@ -154,11 +181,21 @@ const Dashboard = () => {
                     <h2 className="text-lg font-bold text-gray-900">
                       {headingText}
                     </h2>
-                    <span
-                      className={`text-xs font-semibold px-2.5 py-1 rounded-full shrink-0 ${badge.className}`}
-                    >
-                      {badge.label}
-                    </span>
+                    <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                      <span
+                        className={`text-xs font-semibold px-2.5 py-1 rounded-full ${badge.className}`}
+                      >
+                        {badge.label}
+                      </span>
+                      {waBadge && (
+                        <span
+                          title={wish.whatsappError || ''}
+                          className={`text-xs font-semibold px-2.5 py-1 rounded-full ${waBadge.className}`}
+                        >
+                          {waBadge.label}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <p className="text-xs text-gray-500">
@@ -174,6 +211,14 @@ const Dashboard = () => {
                       WhatsApp: {wish.recipientPhone}
                     </p>
                   )}
+
+                  {wish.recipientPhone &&
+                    wish.whatsappStatus === 'failed' &&
+                    wish.whatsappError && (
+                      <p className="text-xs text-rose-600">
+                        WA Note: {wish.whatsappError}
+                      </p>
+                    )}
 
                   {unlockAt && (
                     <p className="text-xs text-purple-700 font-medium">

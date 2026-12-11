@@ -101,6 +101,25 @@ const wishSchema = new mongoose.Schema(
       enum: ['pending', 'sent', 'opened', 'failed'],
       default: 'pending',
     },
+    whatsappStatus: {
+      type: String,
+      enum: ['not_applicable', 'pending', 'sent', 'failed', 'skipped'],
+      default: 'not_applicable',
+    },
+    whatsappSentAt: {
+      type: Date,
+      default: null,
+    },
+    whatsappError: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    whatsappMessageId: {
+      type: String,
+      default: '',
+      trim: true,
+    },
     retryCount: {
       type: Number,
       default: 0,
